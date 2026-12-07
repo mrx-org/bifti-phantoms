@@ -121,13 +121,13 @@ console.log(gm.density.shape, isVolume(gm.T1) ? "T1 map" : gm.T1);
 | [rust/bifti/](rust/bifti/) | Installable Rust crate + examples. |
 | [julia/BiftiPhantoms/](julia/BiftiPhantoms/) | Installable Julia package. |
 | [matlab/](matlab/) | MATLAB / Octave package (`bifti` namespace), no toolboxes needed. |
-| [typescript/](typescript/) | TypeScript reader (`@mrx-org/bifti`, not yet on npm) for browsers, Web Workers and Node. |
+| [typescript/](typescript/) | Installable npm package (`@mrx-org/bifti`) for browsers, Web Workers and Node. |
 | [docs/](docs/) | Source of the registry browser at https://mrx-org.github.io/bifti-phantoms/. |
 | [tools/](tools/) | CI scripts: phantom/registry schema validation, immutability checks. |
-| [RELEASING.md](RELEASING.md) | How the packages are published to PyPI, crates.io and the Julia registry. |
+| [RELEASING.md](RELEASING.md) | How the packages are published to PyPI, crates.io, npm and the Julia registry. |
 
 > [!IMPORTANT]
-> The example implementations for Python, Rust, Julia and MATLAB were built with the help of
+> The example implementations for Python, Rust, Julia, MATLAB and TypeScript were built with the help of
 > LLMs and not yet reviewed thouroughly. They might contain bugs and currently
 > not live up to the targeted quality standard. This will change in the future.
 
@@ -158,12 +158,14 @@ pip install bifti
 uv add bifti
 # Load bifti phantoms from Julia
 julia -e 'using Pkg; Pkg.add("BiftiPhantoms")'
+# Load bifti phantoms from TypeScript / JavaScript (browser, Web Worker, Node)
+npm install @mrx-org/bifti
 # Load bifti phantoms from MATLAB or Octave: clone the repo, then in MATLAB
 #   addpath('bifti-phantoms/matlab')
 ```
 
 The packages are published on [PyPI](https://pypi.org/project/bifti/),
-[crates.io](https://crates.io/crates/bifti) and in Julia's
+[crates.io](https://crates.io/crates/bifti), [npm](https://www.npmjs.com/package/@mrx-org/bifti) and in Julia's
 [General registry](https://juliahub.com/ui/Packages/General/BiftiPhantoms). To use
 unreleased changes, install from git instead (shown in each package's README).
 Maintainers: see [RELEASING.md](RELEASING.md).
@@ -172,29 +174,28 @@ For more information, including runnable examples and each package's full
 API, read the README of the [Python `bifti` package](python/bifti/README.md),
 [Rust `bifti` crate](rust/bifti/README.md), [Julia `BiftiPhantoms` package](julia/BiftiPhantoms/README.md),
 [MATLAB `bifti` package](matlab/README.md)
-or [TypeScript `@mrx-org/bifti` reader](typescript/README.md).
+or [TypeScript `@mrx-org/bifti` package](typescript/README.md).
 
-### Python vs Rust vs Julia vs MATLAB
+### Python vs Rust vs Julia vs MATLAB vs TypeScript
 
-The implementations currently have some discrepancies (the read-only TypeScript
-reader follows the Python one; see [its README](typescript/README.md#differences-from-the-other-readers)):
+The implementations currently have some discrepancies:
 
-| | Python (`python/bifti`) | Rust (`rust/bifti`) | Julia (`julia/BiftiPhantoms`) | MATLAB (`matlab/+bifti`) |
-|---|---|---|---|---|
-| Loaded representation | `NumpyPhantom.tissues: dict[str, NumpyTissue]` — NumPy arrays | `Phantom.tissues: HashMap<String, Tissue>` - `Volume`s (affine + shape + `VolumeData`) | `VoxelPhantom.tissues: OrderedDict{String, VoxelTissue}` — `Array`s | `phantom.tissues` struct array of 3-D arrays (`bifti.loadPhantom`) |
-| Grid without `reslice_to` | Every map is brought onto the density map's grid | Every map keeps its own native grid | Every map is brought onto the density map's grid | Every map is brought onto the density map's grid |
-| Complex-valued NIfTI data (e.g. complex `B1+`/`B1-`) | `B1+`/`B1-` loaded and resliced as `complex128`; an error for other properties | Loaded and resliced as complex | `B1+`/`B1-` loaded and resliced as `ComplexF64`; an error for other properties | `B1+`/`B1-` loaded and resliced as complex; an error for other properties |
-| Reslicing (`reslice_to`) | Shared approach: density-weighted footprint averaging (see below). Uses `torch` when installed, NumPy otherwise | Same approach, own implementation; all NIfTI data types including complex | Same approach, own implementation; matches Python to floating-point precision | Same approach, own implementation; matches Python to floating-point precision |
-| `func` evaluation | Parsed with the spec grammar | Parsed with the spec grammar | Parsed with the spec grammar | Parsed with the spec grammar |
-| Catalog / registry access | `load_catalog()`, `load_registry()`, `load_registry_phantom(collection, name)` | `Catalog::load()`, `Registry::load()`, `registry.load_registry_phantom(collection, name, cache_dir)` | `load_catalog()`, `load_registry()`, `load_registry_phantom(collection, name)` (cached in a scratch space) | `bifti.loadCatalog()`, `bifti.loadRegistry()`, `bifti.loadRegistryPhantom(collection, name)` (cached in `~/.cache/bifti`) |
-| Unknown fields | Warned about at every level (phantom, `system`, `patient`, `reslice_to`, tissue, transformed reference), then dropped | Warned about for the phantom and its tissues; kept in `unknown` so `save` round-trips them | Warned about at every level; kept for the phantom and its tissues so `write_bifti` round-trips them | Warned about at every level; kept for the phantom and its tissues so `bifti.writePhantom` round-trips them |
-| Saving (`load` → `save`) | `NumpyPhantom.save(dir)` — float64 / complex128 NIfTIs | `Phantom::save(dir, json_name)` — NIfTIs keep their element type (mixed types in one file are promoted) | `save_bifti(dir, phantom)` — float64 / complex NIfTIs | `bifti.savePhantom(dir, phantom)` — double / complex NIfTIs |
-| Examples | 4 runnable scripts: plotting, KomaMRI export, MR-zero simulation, legacy-phantom conversion (see [python/bifti/README.md](python/bifti/README.md#examples)) | 1 runnable example: random registry download with `tracing` instrumentation (see [rust/bifti/README.md](rust/bifti/README.md#examples)) | Usage snippets in [julia/BiftiPhantoms/README.md](julia/BiftiPhantoms/README.md) | Usage snippets in [matlab/README.md](matlab/README.md) |
-| Optional instrumentation | - | `tracing` feature (spans for downloading, NIfTI loading, `func` evaluation) | - | - |
+| | Python (`python/bifti`) | Rust (`rust/bifti`) | Julia (`julia/BiftiPhantoms`) | MATLAB (`matlab/+bifti`) | TypeScript (`typescript`) |
+|---|---|---|---|---|---|
+| Loaded representation | `NumpyPhantom.tissues: dict[str, NumpyTissue]` — NumPy arrays | `Phantom.tissues: HashMap<String, Tissue>` - `Volume`s (affine + shape + `VolumeData`) | `VoxelPhantom.tissues: OrderedDict{String, VoxelTissue}` — `Array`s | `phantom.tissues` struct array of 3-D arrays (`bifti.loadPhantom`) | `Phantom.tissues: Tissue[]` — `Float32Array`/`Float64Array` maps in NIfTI order (x fastest); uniform values stay numbers |
+| Grid without `reslice_to` | Every map is brought onto the density map's grid | Every map keeps its own native grid | Every map is brought onto the density map's grid | Every map is brought onto the density map's grid | Every map is brought onto the density map's grid |
+| Complex-valued NIfTI data (e.g. complex `B1+`/`B1-`) | `B1+`/`B1-` loaded and resliced as `complex128`; an error for other properties | Loaded and resliced as complex | `B1+`/`B1-` loaded and resliced as `ComplexF64`; an error for other properties | `B1+`/`B1-` loaded and resliced as complex; an error for other properties | `B1+`/`B1-` loaded and resliced as complex (`imag` array); an error for other properties |
+| Reslicing (`reslice_to`) | Shared approach: density-weighted footprint averaging (see below). Uses `torch` when installed, NumPy otherwise | Same approach, own implementation; all NIfTI data types including complex | Same approach, own implementation; matches Python to floating-point precision | Same approach, own implementation; matches Python to floating-point precision | Same approach, a port of the Python code; matches Python to floating-point precision |
+| `func` evaluation | Parsed with the spec grammar | Parsed with the spec grammar | Parsed with the spec grammar | Parsed with the spec grammar | Parsed with the spec grammar |
+| Catalog / registry access | `load_catalog()`, `load_registry()`, `load_registry_phantom(collection, name)` | `Catalog::load()`, `Registry::load()`, `registry.load_registry_phantom(collection, name, cache_dir)` | `load_catalog()`, `load_registry()`, `load_registry_phantom(collection, name)` (cached in a scratch space) | `bifti.loadCatalog()`, `bifti.loadRegistry()`, `bifti.loadRegistryPhantom(collection, name)` (cached in `~/.cache/bifti`) | `loadCatalog()`, `loadRegistry()`, `loadRegistryPhantom(collection, name, { cache })` via `fetch` (`fileCache()` from `@mrx-org/bifti/node` caches in `~/.cache/bifti`) |
+| Unknown fields | Warned about at every level (phantom, `system`, `patient`, `reslice_to`, tissue, transformed reference), then dropped | Warned about for the phantom and its tissues; kept in `unknown` so `save` round-trips them | Warned about at every level; kept for the phantom and its tissues so `write_bifti` round-trips them | Warned about at every level; kept for the phantom and its tissues so `bifti.writePhantom` round-trips them | Warned about at every level; kept for the phantom and its tissues so `stringifyPhantom` / `savePhantom` round-trip them |
+| Saving (`load` → `save`) | `NumpyPhantom.save(dir)` — float64 / complex128 NIfTIs | `Phantom::save(dir, json_name)` — NIfTIs keep their element type (mixed types in one file are promoted) | `save_bifti(dir, phantom)` — float64 / complex NIfTIs | `bifti.savePhantom(dir, phantom)` — double / complex NIfTIs | `savePhantom(phantom)` returns the files (`savePhantomToDir(dir, phantom)` in Node) — NIfTIs keep their element type (mixed types in one file are promoted) |
+| Examples | 4 runnable scripts: plotting, KomaMRI export, MR-zero simulation, legacy-phantom conversion (see [python/bifti/README.md](python/bifti/README.md#examples)) | 1 runnable example: random registry download with `tracing` instrumentation (see [rust/bifti/README.md](rust/bifti/README.md#examples)) | Usage snippets in [julia/BiftiPhantoms/README.md](julia/BiftiPhantoms/README.md) | Usage snippets in [matlab/README.md](matlab/README.md) | Usage snippets in [typescript/README.md](typescript/README.md) |
+| Optional instrumentation | - | `tracing` feature (spans for downloading, NIfTI loading, `func` evaluation) | - | - | - |
 
 ### Reslicing
 
-All four implementations resample the same way. Each output voxel is averaged over the
+All five implementations resample the same way. Each output voxel is averaged over the
 whole source region it covers, rather than interpolated from the few voxels nearest
 its centre — so resampling onto a coarser grid actually averages instead of throwing
 most of the data away.
@@ -212,7 +213,7 @@ and axes that are not being downsampled keep plain linear interpolation. The
 quadrature is approximate, so an oblique `reslice_to` always warns, and says so
 when the output voxels span more source voxels than the quadrature samples and the
 result may alias. Every load function takes a `max_substeps` option (default 8 per
-axis; `MaxSubsteps` in MATLAB) to raise that cap. Aligning
+axis; `MaxSubsteps` in MATLAB, `maxSubsteps` in TypeScript) to raise that cap. Aligning
 `reslice_to` with the source axes gives the exact result.
 
 ### Saving
@@ -233,7 +234,7 @@ maps are bit-identical share one volume. Complex maps (`B1+`/`B1-`) are saved as
 NIfTIs.
 
 Every implementation's save takes an optional constant threshold (`constant_threshold`;
-`ConstantThreshold` in MATLAB), off by default. With it, a map that is (nearly) constant
+`ConstantThreshold` in MATLAB, `constantThreshold` in TypeScript), off by default. With it, a map that is (nearly) constant
 is stored as a number in the JSON instead of a NIfTI: when its RMS deviation from the
 real part of its mean (its standard deviation, for a real map) is at most the threshold,
 it is replaced by that mean. `0` collapses only exactly constant maps; a negative value
