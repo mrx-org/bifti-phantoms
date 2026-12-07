@@ -1,0 +1,51 @@
+{
+  "name": "@mrx-org/bifti",
+  "version": "0.1.0",
+  "description": "Reader for BIfTI MRI simulation phantoms (JSON + NIfTI) in TypeScript, for browsers, Web Workers and Node",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrx-org/bifti-phantoms.git",
+    "directory": "typescript"
+  },
+  "homepage": "https://github.com/mrx-org/bifti-phantoms/tree/main/typescript#readme",
+  "keywords": [
+    "mri",
+    "phantom",
+    "nifti",
+    "bifti",
+    "simulation"
+  ],
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "prepare": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm run check && pnpm run test"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
