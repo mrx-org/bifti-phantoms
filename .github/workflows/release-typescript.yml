@@ -1,0 +1,109 @@
+name: Release TypeScript package
+
+# Pushing a `typescript-v<version>` tag publishes typescript/ to npm as @mrx-org/bifti (see
+# RELEASING.md). The prefix keeps the package's tags apart from the format's `v*` tags and
+# the other packages' tags.
+#
+# Uploads use npm Trusted Publishing (OIDC), so the repository holds no npm token. Only the
+# `publish` job can mint the OIDC token, and only from the `npm` environment. npm publishes
+# a provenance attestation with it automatically. npm can only trust a publisher for a
+# package that exists, so the very first version has to be published by hand.
+on:
+  push:
+    tags: ['typescript-v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: typescript/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: typescript/pnpm-lock.yaml
+      - name: Check the tag matches the version in package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "typescript-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+      - run: mkdir ../pack && npm pack --pack-destination ../pack
+      # Install the tarball on its own, outside the project, so a file missing from the
+      # package fails here rather than for users.
+      - name: Smoke test the package
+        run: |
+          tarball=$(ls "$GITHUB_WORKSPACE"/pack/*.tgz)
+          mkdir "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install "$tarball"
+          node --input-type=module -e '
+            import { loadPhantom, savePhantom } from "@mrx-org/bifti";
+            import { loadPhantomFile } from "@mrx-org/bifti/node";
+            const p = await loadPhantomFile(process.argv[1], { onWarning: () => {} });
+            console.log(typeof loadPhantom, savePhantom(p).size, "files");
+          ' "$GITHUB_WORKSPACE/python/bifti/examples/data/shapes.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack
+          path: pack/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@mrx-org/bifti
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      # Trusted Publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@^11.5.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: pack
+          path: pack/
+      # A prerelease (1.0.0-rc.1) goes to the `next` dist-tag, so `npm install` keeps
+      # getting the latest stable version.
+      - run: |
+          tag=latest
+          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          npm publish pack/*.tgz --tag "$tag"
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pack
+          path: pack/
+      - run: |
+          version=${GITHUB_REF_NAME#typescript-v}
+          gh release create "$GITHUB_REF_NAME" pack/* \
+            --title "@mrx-org/bifti (TypeScript) $version" \
+            --notes "Published to npm: https://www.npmjs.com/package/@mrx-org/bifti/v/$version"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
