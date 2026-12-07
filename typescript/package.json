@@ -30,6 +30,9 @@
       "import": "./dist/node.js"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   },
