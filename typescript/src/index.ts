@@ -34,6 +34,9 @@ export {
 export { parseNifti, niftiVolume } from "./nifti.js";
 export type { Nifti } from "./nifti.js";
 
+export { writeNifti, writeNiftiStack, niftiHeader, stackType, gzip, crc32 } from "./nifti_write.js";
+export type { NiftiWriteOptions, NiftiWriteType } from "./nifti_write.js";
+
 export { parseFunc, applyFunc, volumeStats, FUNC_VARIABLES } from "./func.js";
 export type { FuncAst, FuncOperator, FuncVariable, FuncStats } from "./func.js";
 

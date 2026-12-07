@@ -1,7 +1,8 @@
 """Reference values from the Python reader, which the TypeScript tests compare against.
 
 Loads the example phantoms in python/bifti/examples/data with ``bifti.NumpyPhantom`` and
-writes per-map statistics and sample voxels to ``reference.json``. Re-run after changing
+writes per-map statistics and sample voxels to ``reference.json``, and what the Python
+writer produces to ``reference_write.json``. Re-run after changing
 the example data or the Python loader (NumPy backend, not torch)::
 
     cd python/bifti
@@ -18,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from bifti import BiftiPhantom, NumpyPhantom
+from bifti._nifti_write import build_header
 from bifti.phantom import NiftiMapping, NiftiRef, ResliceTo
 
 HERE = Path(__file__).resolve().parent
@@ -104,8 +106,22 @@ def main() -> None:
     config.reslice_to = ResliceTo.from_dict(permuted)
     cases["permuted"] = {"json": "shapes.json", "reslice_to": permuted, "tissues": reference(config)}
 
+    # NIfTI-1 headers of the writer, which every implementation must reproduce byte for byte.
+    headers = []
+    for shape, volumes, affine, dtype in [
+        ([40, 32, 4], 3, [[3, 0, 0, -60], [0, 3, 0, -48], [0, 0, 5, -10]], "<f8"),
+        ([100, 100, 1], 1, [[2.2, 0, 0, -110], [0, 2.2, 0, -110], [0, 0, 8, 0]], "<f4"),
+        ([3, 3, 4], 2, oblique["affine"], "<c16"),
+        ([20, 25, 3], 1, [[0, 4, 0, -50], [-3.5, 0, 0, 40], [0, 0, 6, -9]], "<c8"),
+    ]:
+        header = build_header(shape, volumes, affine, np.dtype(dtype))
+        headers.append({"shape": shape, "volumes": volumes, "affine": affine, "dtype": dtype, "hex": header.hex()})
+
     out = HERE / "reference.json"
-    out.write_text(json.dumps(cases, indent=1) + "\n")
+    out.write_text(json.dumps(cases, indent=1) + "\n", newline="\n")
+    print(f"wrote {out}")
+    out = HERE / "reference_write.json"
+    out.write_text(json.dumps({"nifti_headers": headers}, indent=1) + "\n", newline="\n")
     print(f"wrote {out}")
 
 
