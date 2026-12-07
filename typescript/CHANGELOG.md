@@ -4,7 +4,7 @@ All notable changes to the `@mrx-org/bifti` TypeScript package are documented he
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
 uses [semantic versioning](https://semver.org/) (independent of the BIfTI format version).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-07
 
 First release.
 
