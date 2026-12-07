@@ -34,6 +34,31 @@ export {
 export { parseNifti, niftiVolume } from "./nifti.js";
 export type { Nifti } from "./nifti.js";
 
+export {
+  loadCatalog,
+  loadRegistry,
+  flattenPhantoms,
+  zenodoRecordId,
+  zenodoFileUrl,
+  downloadRegistryPhantom,
+  loadRegistryPhantom,
+  extractFromTar,
+  CATALOG_URL,
+  REGISTRY_URL,
+} from "./registry.js";
+export type {
+  Catalog,
+  Registry,
+  Collection,
+  PhantomEntry,
+  PhantomGroup,
+  Author,
+  FetchOptions,
+  RegistryCache,
+  RegistryPhantomOptions,
+  DownloadedPhantom,
+} from "./registry.js";
+
 export { savePhantom, savePhantomToZip } from "./save.js";
 export type { SaveOptions } from "./save.js";
 
