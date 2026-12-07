@@ -11,8 +11,10 @@ the example data or the Python loader (NumPy backend, not torch)::
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -117,11 +119,36 @@ def main() -> None:
         header = build_header(shape, volumes, affine, np.dtype(dtype))
         headers.append({"shape": shape, "volumes": volumes, "affine": affine, "dtype": dtype, "hex": header.hex()})
 
+    # What NumpyPhantom.save writes: the JSON and every NIfTI's header and shape.
+    saved = []
+    for name, threshold in [
+        ("shapes.json", None),
+        ("shapes.json", 0.0),
+        ("shapes.json", 1e9),
+        ("shapes_resliced.json", None),
+        ("subj42-3T.json", None),
+    ]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            phantom = NumpyPhantom.load(DATA / name)
+            with tempfile.TemporaryDirectory() as tmp:
+                phantom.save(tmp, "out.json", constant_threshold=threshold)
+                niftis = {}
+                for path in sorted(Path(tmp).glob("*.nii.gz")):
+                    blob = gzip.decompress(path.read_bytes())
+                    niftis[path.name] = {"header": blob[:352].hex()}
+                saved.append({
+                    "json": name,
+                    "constant_threshold": threshold,
+                    "saved": json.loads((Path(tmp) / "out.json").read_text()),
+                    "niftis": niftis,
+                })
+
     out = HERE / "reference.json"
     out.write_text(json.dumps(cases, indent=1) + "\n", newline="\n")
     print(f"wrote {out}")
     out = HERE / "reference_write.json"
-    out.write_text(json.dumps({"nifti_headers": headers}, indent=1) + "\n", newline="\n")
+    out.write_text(json.dumps({"nifti_headers": headers, "saved": saved}, indent=1) + "\n", newline="\n")
     print(f"wrote {out}")
 
 
