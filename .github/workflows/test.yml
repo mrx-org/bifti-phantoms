@@ -5,7 +5,7 @@ on:
   push:
     branches: [ main ]
 
-# No `paths` filter: the Rust, Julia and MATLAB tests read the example phantoms under
+# No `paths` filter: the Rust, Julia, MATLAB and TypeScript tests read the example phantoms under
 # python/bifti/examples/data/, so a "Python-only" change still has to run their jobs.
 
 jobs:
@@ -124,3 +124,23 @@ jobs:
         run: uv run --no-sync --group dev pytest -q
         env:
           BIFTI_RESAMPLE_BACKEND: torch
+
+  typescript:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: typescript/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: typescript/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
