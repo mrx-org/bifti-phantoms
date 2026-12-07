@@ -79,6 +79,18 @@ if let VolumeData::Float64(t1) = &tissue.t1.data {
 ```
 </details>
 
+<details>
+<summary>TypeScript (browser, Web Worker, Node)</summary>
+
+```ts
+import { loadPhantom, isVolume } from "@mrx-org/bifti";
+
+const phantom = await loadPhantom(json, files);  // files: path -> bytes, or a fetch function
+const gm = phantom.tissues.find((t) => t.name === "gm")!;  // density, T1, T2, ... as number or map
+console.log(gm.density.shape, isVolume(gm.T1) ? "T1 map" : gm.T1);
+```
+</details>
+
 ## Add your own phantoms
 
 > [!TIP]
@@ -109,6 +121,7 @@ if let VolumeData::Float64(t1) = &tissue.t1.data {
 | [rust/bifti/](rust/bifti/) | Installable Rust crate + examples. |
 | [julia/BiftiPhantoms/](julia/BiftiPhantoms/) | Installable Julia package. |
 | [matlab/](matlab/) | MATLAB / Octave package (`bifti` namespace), no toolboxes needed. |
+| [typescript/](typescript/) | TypeScript reader (`@mrx-org/bifti`, not yet on npm) for browsers, Web Workers and Node. |
 | [docs/](docs/) | Source of the registry browser at https://mrx-org.github.io/bifti-phantoms/. |
 | [tools/](tools/) | CI scripts: phantom/registry schema validation, immutability checks. |
 | [RELEASING.md](RELEASING.md) | How the packages are published to PyPI, crates.io and the Julia registry. |
@@ -157,12 +170,14 @@ Maintainers: see [RELEASING.md](RELEASING.md).
 
 For more information, including runnable examples and each package's full
 API, read the README of the [Python `bifti` package](python/bifti/README.md),
-[Rust `bifti` crate](rust/bifti/README.md), [Julia `BiftiPhantoms` package](julia/BiftiPhantoms/README.md)
-or [MATLAB `bifti` package](matlab/README.md).
+[Rust `bifti` crate](rust/bifti/README.md), [Julia `BiftiPhantoms` package](julia/BiftiPhantoms/README.md),
+[MATLAB `bifti` package](matlab/README.md)
+or [TypeScript `@mrx-org/bifti` reader](typescript/README.md).
 
 ### Python vs Rust vs Julia vs MATLAB
 
-The implementations currently have some discrepancies:
+The implementations currently have some discrepancies (the read-only TypeScript
+reader follows the Python one; see [its README](typescript/README.md#differences-from-the-other-readers)):
 
 | | Python (`python/bifti`) | Rust (`rust/bifti`) | Julia (`julia/BiftiPhantoms`) | MATLAB (`matlab/+bifti`) |
 |---|---|---|---|---|
