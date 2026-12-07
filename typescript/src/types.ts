@@ -74,6 +74,8 @@ export interface TissueConfig {
   B1tx: PropertyConfig[];
   /** `B1-` in the JSON: one entry per receive channel. */
   B1rx: PropertyConfig[];
+  /** Fields the spec does not define, kept so that writing the JSON back round-trips them. */
+  unknown?: Record<string, unknown>;
 }
 
 /** DICOM-style patient position codes (../../NIFTI.md#patient-position). */
@@ -105,6 +107,8 @@ export interface BiftiPhantom {
   resliceTo?: ResliceTo;
   /** Tissue name -> definition, in the order of the JSON. */
   tissues: Record<string, TissueConfig>;
+  /** Top-level fields the spec does not define, kept so that writing the JSON back round-trips them. */
+  unknown?: Record<string, unknown>;
 }
 
 // ---------------------------------------------------------------------------

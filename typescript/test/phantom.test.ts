@@ -11,6 +11,8 @@ import {
   placedAffine,
   referencedFiles,
   scannerAffine,
+  stringifyPhantom,
+  toPhantomJson,
   toScannerAffine,
   transferables,
   voxelToWorld,
@@ -77,6 +79,33 @@ describe("parsePhantom", () => {
     for (const key of ["extra", "typo", "x", "y", "T3", "z"]) {
       expect(warnings.some((w) => w.includes(`"${key}"`))).toBe(true);
     }
+  });
+
+  it("writes the JSON back: defaults left out, unknown phantom and tissue fields kept", () => {
+    for (const name of ["shapes.json", "shapes_resliced.json", "shapes_downsampled.json", "subj42-3T.json"]) {
+      const config = parsePhantom(readJson(name), quiet);
+      const text = stringifyPhantom(config);
+      expect(text.endsWith("}\n")).toBe(true);
+      expect(parsePhantom(text, quiet)).toEqual(config);
+    }
+    const config = parsePhantom(
+      {
+        ...minimal,
+        extra: { nested: [1, 2] },
+        reslice_to: { affine: eye(), resolution: [2, 3, 4], move_to: "center" },
+        tissues: { a: { density: "d.nii[0]", T1: 1, T2: Infinity, ADC: 0, "B1+": [1], "B1-": [1, "b.nii[2]"], note: "x" } },
+      },
+      quiet,
+    );
+    expect(config.unknown).toEqual({ extra: { nested: [1, 2] } });
+    expect(toPhantomJson(config)).toEqual({
+      ...minimal,
+      reslice_to: { affine: eye(), resolution: [2, 3, 4], move_to: "center" },
+      tissues: { a: { density: "d.nii[0]", T1: 1, "B1-": [1, "b.nii[2]"], note: "x" } },
+      extra: { nested: [1, 2] },
+    });
+    config.tissues.a.dB0 = Infinity;
+    expect(() => toPhantomJson(config)).toThrow(/dB0 is Infinity/);
   });
 
   it("parses references", () => {

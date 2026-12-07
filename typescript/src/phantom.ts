@@ -33,6 +33,9 @@ export const UNITS: Readonly<Record<string, string>> = {
 export const DEFAULT_SCHEMA =
   "https://raw.githubusercontent.com/mrx-org/bifti-phantoms/refs/heads/main/bifti-phantom-v1.schema.json";
 
+const PHANTOM_KEYS = ["$schema", "units", "system", "patient", "reslice_to", "tissues"];
+const TISSUE_KEYS = ["density", "T1", "T2", "T2'", "ADC", "dB0", "B1+", "B1-"];
+
 const SCHEMA_RE = /(nifti|bifti)-phantom-v1(\.[^/]*)?$/;
 const REF_RE = /^(.+?)\[(\d+)\]$/;
 
@@ -50,7 +53,7 @@ export function parsePhantom(json: string | unknown, options: ParseOptions = {})
   if (typeof schema !== "string" || !SCHEMA_RE.test(schema)) {
     throw new Error(`Unsupported $schema: ${JSON.stringify(schema)}`);
   }
-  warnUnknown(warn, "the phantom", root, ["$schema", "units", "system", "patient", "reslice_to", "tissues"]);
+  const unknown = warnUnknown(warn, "the phantom", root, PHANTOM_KEYS);
 
   const units = asObject(root["units"], "units");
   const sameUnits =
@@ -65,6 +68,7 @@ export function parsePhantom(json: string | unknown, options: ParseOptions = {})
   const system = { gyro: asNumber(systemObj["gyro"], "system.gyro"), B0: asNumber(systemObj["B0"], "system.B0") };
 
   const phantom: BiftiPhantom = { schema, units: { ...UNITS }, system, tissues: {} };
+  if (unknown) phantom.unknown = unknown;
 
   if (root["patient"] !== undefined) {
     const patient = asObject(root["patient"], "patient");
@@ -128,13 +132,45 @@ export function referencedFiles(phantom: BiftiPhantom): string[] {
   return [...files];
 }
 
+/**
+ * The phantom JSON of a `BiftiPhantom`, as a plain object: the inverse of `parsePhantom`.
+ * Properties at their default are left out, unknown fields are written back after the
+ * known ones. Throws if a value cannot be written to JSON (`NaN`, or an infinite value
+ * where the default is not infinite).
+ */
+export function toPhantomJson(phantom: BiftiPhantom): Record<string, unknown> {
+  const json: Record<string, unknown> = {
+    $schema: phantom.schema,
+    units: { ...phantom.units },
+    system: { gyro: finite(phantom.system.gyro, "system.gyro"), B0: finite(phantom.system.B0, "system.B0") },
+  };
+  if (phantom.patient) json.patient = { position: phantom.patient.position };
+  if (phantom.resliceTo) {
+    const { affine, resolution, moveTo } = phantom.resliceTo;
+    const reslice: Record<string, unknown> = { affine: affineJson(affine, "reslice_to.affine"), resolution: [...resolution] };
+    if (moveTo !== undefined) reslice.move_to = moveTo === "center" ? "center" : affineJson(moveTo, "reslice_to.move_to");
+    json.reslice_to = reslice;
+  }
+  const tissues: Record<string, unknown> = {};
+  for (const [name, tissue] of Object.entries(phantom.tissues)) {
+    tissues[name] = tissueJson(tissue, `tissue ${JSON.stringify(name)}`);
+  }
+  json.tissues = tissues;
+  return withUnknown(json, phantom.unknown);
+}
+
+/** The phantom JSON of a `BiftiPhantom` as text (2-space indent, trailing newline). */
+export function stringifyPhantom(phantom: BiftiPhantom): string {
+  return JSON.stringify(toPhantomJson(phantom), null, 2) + "\n";
+}
+
 // ---------------------------------------------------------------------------
 // internals
 // ---------------------------------------------------------------------------
 
 function parseTissue(value: unknown, where: string, warn: WarningHandler): TissueConfig {
   const t = asObject(value, where);
-  warnUnknown(warn, where, t, ["density", "T1", "T2", "T2'", "ADC", "dB0", "B1+", "B1-"]);
+  const unknown = warnUnknown(warn, where, t, TISSUE_KEYS);
   const prop = (key: string, fallback: number) =>
     t[key] === undefined ? fallback : parseProperty(t[key], `${where}.${key}`, warn);
   const channels = (key: string): PropertyConfig[] => {
@@ -143,7 +179,7 @@ function parseTissue(value: unknown, where: string, warn: WarningHandler): Tissu
     if (!Array.isArray(list)) throw new Error(`${where}.${key} must be an array (one entry per channel)`);
     return list.map((ch, i) => parseProperty(ch, `${where}.${key}[${i}]`, warn));
   };
-  return {
+  const tissue: TissueConfig = {
     density: parseNiftiRef(t["density"], `${where}.density`),
     T1: prop("T1", Infinity),
     T2: prop("T2", Infinity),
@@ -153,6 +189,8 @@ function parseTissue(value: unknown, where: string, warn: WarningHandler): Tissu
     B1tx: channels("B1+"),
     B1rx: channels("B1-"),
   };
+  if (unknown) tissue.unknown = unknown;
+  return tissue;
 }
 
 function parseProperty(value: unknown, where: string, warn: WarningHandler): PropertyConfig {
@@ -218,8 +256,61 @@ function asNumber(value: unknown, where: string): number {
   return value;
 }
 
-function warnUnknown(warn: WarningHandler, where: string, obj: Record<string, unknown>, known: string[]) {
-  for (const key of Object.keys(obj)) {
-    if (!known.includes(key)) warn(`Ignoring unknown field ${JSON.stringify(key)} in ${where}`);
+function tissueJson(tissue: TissueConfig, where: string): Record<string, unknown> {
+  const json: Record<string, unknown> = { density: formatNiftiRef(tissue.density) };
+  const props: [string, PropertyConfig, number][] = [
+    ["T1", tissue.T1, Infinity],
+    ["T2", tissue.T2, Infinity],
+    ["T2'", tissue.T2dash, Infinity],
+    ["ADC", tissue.ADC, 0],
+    ["dB0", tissue.dB0, 0],
+  ];
+  for (const [key, prop, fallback] of props) {
+    if (prop !== fallback) json[key] = propertyJson(prop, `${where}.${key}`);
   }
+  for (const [key, channels] of [["B1+", tissue.B1tx], ["B1-", tissue.B1rx]] as const) {
+    if (!(channels.length === 1 && channels[0] === 1)) {
+      json[key] = channels.map((ch, i) => propertyJson(ch, `${where}.${key}[${i}]`));
+    }
+  }
+  return withUnknown(json, tissue.unknown);
+}
+
+function propertyJson(prop: PropertyConfig, where: string): unknown {
+  if (typeof prop === "number") return finite(prop, where);
+  if (isNiftiRef(prop)) return formatNiftiRef(prop);
+  return { file: formatNiftiRef(prop.file), func: prop.func };
+}
+
+function affineJson(affine: Affine, where: string): number[][] {
+  return affine.map((row) => row.map((v) => finite(v, where)));
+}
+
+function finite(value: number, where: string): number {
+  if (!Number.isFinite(value)) throw new Error(`${where} is ${value}, which JSON cannot hold`);
+  return value;
+}
+
+/** `json` followed by the unknown fields that do not collide with a known one. */
+function withUnknown(json: Record<string, unknown>, unknown: Record<string, unknown> | undefined): Record<string, unknown> {
+  for (const [key, value] of Object.entries(unknown ?? {})) {
+    if (!(key in json)) json[key] = structuredClone(value);
+  }
+  return json;
+}
+
+/** Warn about every key of `obj` not in `known`; returns those fields, if any. */
+function warnUnknown(
+  warn: WarningHandler,
+  where: string,
+  obj: Record<string, unknown>,
+  known: readonly string[],
+): Record<string, unknown> | undefined {
+  let unknown: Record<string, unknown> | undefined;
+  for (const key of Object.keys(obj)) {
+    if (known.includes(key)) continue;
+    warn(`Ignoring unknown field ${JSON.stringify(key)} in ${where}`);
+    (unknown ??= {})[key] = structuredClone(obj[key]);
+  }
+  return unknown;
 }

@@ -7,6 +7,8 @@ export type { FileBytes, FileSource, LoadOptions, ZipLoadOptions } from "./loade
 
 export {
   parsePhantom,
+  toPhantomJson,
+  stringifyPhantom,
   parseNiftiRef,
   formatNiftiRef,
   isNiftiRef,
