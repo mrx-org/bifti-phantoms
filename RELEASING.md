@@ -85,7 +85,8 @@ publisher before the package exists: in the organization's package settings, add
 trusted publisher for `@mrx-org/bifti` with *GitHub Actions*, owner `mrx-org`, repository
 `bifti-phantoms`, workflow `release-typescript.yml` and environment `npm`. The first
 `typescript-v*` tag then creates the package. npm marks the configuration as not yet
-validated until that first publish, and drops it if no publish happens within a few days.
+validated until that first publish and gives a deadline of a few days for it; tag the
+first release before then.
 Afterwards, under the package's *Settings → Publishing access*, *Require two-factor
 authentication and disallow tokens* rejects every upload that does not come from the
 workflow.
