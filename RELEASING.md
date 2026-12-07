@@ -79,25 +79,17 @@ publishes through CI. (If you also push the first version's tag, its `publish` j
 fails because that version already exists; that failure is expected and harmless.) The crate settings can also
 enforce Trusted Publishing only, rejecting uploads with API tokens.
 
-**npm:** the package is scoped to the npm organization `mrx-org`, so create it first
-(free for public packages): on npmjs.com, *Add Organization*, name `mrx-org`. Like
-crates.io, npm can only trust a publisher for a package that exists, so publish the
-first version by hand, from a clean checkout of the tagged commit:
-
-```sh
-cd typescript
-pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
-npm login            # an account that is a member of the mrx-org organization
-npm publish          # publishConfig makes it public
-```
-
-Then, on the package's page under *Settings → Trusted Publisher*, choose *GitHub
-Actions* and enter owner `mrx-org`, repository `bifti-phantoms`, workflow
-`release-typescript.yml` and environment `npm`. Every later `typescript-v*` tag then
-publishes through CI. (If you also push the first version's tag, its `publish` job
-fails because that version already exists; that failure is expected and harmless.)
-Under *Settings → Publishing access*, *Require two-factor authentication and disallow
-tokens* then rejects every upload that does not come from the workflow.
+**npm:** the package is scoped to the npm organization `mrx-org` (created on npmjs.com
+with *Add Organization*, free for public packages). Unlike crates.io, npm can trust a
+publisher before the package exists: in the organization's package settings, add a
+trusted publisher for `@mrx-org/bifti` with *GitHub Actions*, owner `mrx-org`, repository
+`bifti-phantoms`, workflow `release-typescript.yml` and environment `npm`. The first
+`typescript-v*` tag then creates the package. npm marks the configuration as not yet
+validated until that first publish and gives a deadline of a few days for it; tag the
+first release before then.
+Afterwards, under the package's *Settings → Publishing access*, *Require two-factor
+authentication and disallow tokens* rejects every upload that does not come from the
+workflow.
 
 Add the other maintainers as owners on every registry
 (`cargo owner --add github:mrx-org:<team>` for a GitHub team on crates.io; members of
