@@ -1,4 +1,8 @@
 {
+  // Emits dist/, including src/node.ts with the Node types. The core is checked without
+  // them by tsconfig.json.
   "extends": "./tsconfig.json",
-  "compilerOptions": { "noEmit": false }
+  "compilerOptions": { "noEmit": false, "types": ["node"] },
+  "include": ["src"],
+  "exclude": []
 }

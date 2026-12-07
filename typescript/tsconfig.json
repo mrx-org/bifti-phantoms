@@ -1,7 +1,8 @@
 {
-  // Type-checks the library sources only. `lib` is ES + WebWorker and `types` is empty on
-  // purpose: the reader must run in a browser or Web Worker, so any use of a Node API
-  // (fs, Buffer, path, ...) or of the DOM is a compile error here.
+  // Type-checks the platform-free core. `lib` is ES + WebWorker and `types` is empty on
+  // purpose: the core must run in a browser or Web Worker, so any use of a Node API
+  // (fs, Buffer, path, ...) or of the DOM is a compile error here. src/node.ts (the
+  // `@mrx-org/bifti/node` entry) is the one file allowed to use Node, see tsconfig.build.json.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ES2022",
@@ -21,5 +22,6 @@
     "rootDir": "src",
     "outDir": "dist"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/node.ts"]
 }
