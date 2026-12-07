@@ -112,7 +112,16 @@ export async function loadFromConfig(config: BiftiPhantom, files: FileSource, op
   const nifti = (file: string) => {
     let p = niftis.get(file);
     if (!p) {
-      p = Promise.resolve(read(file)).then((bytes) => parseNifti(bytes, file));
+      p = Promise.resolve(read(file)).then((bytes) => {
+        const parsed = parseNifti(bytes, file);
+        // NIFTI.md requires the orientation in the sform. The other readers take the sform
+        // rows whatever sform_code says; this one falls back to the qform as the NIfTI
+        // standard does, so a file without a sform may land elsewhere in them.
+        if (parsed.affineSource !== "sform") {
+          warn(`${file} has no sform (sform_code = 0), using its ${parsed.affineSource} instead (see NIFTI.md)`);
+        }
+        return parsed;
+      });
       niftis.set(file, p);
     }
     return p;

@@ -17,7 +17,7 @@ import {
   type Affine,
   type Volume,
 } from "../src/index.js";
-import { collectWarnings, dataFiles, readJson } from "./helpers.js";
+import { collectWarnings, dataFiles, makeNifti, readJson } from "./helpers.js";
 
 const files = dataFiles();
 const quiet = { onWarning: () => {} };
@@ -161,6 +161,23 @@ describe("loadPhantom", () => {
     const b1 = phantom.tissues[0].B1tx[0] as Volume;
     expect(b1.imag).toBeInstanceOf(Float32Array);
     expect(b1.imag![1]).toBe(0.5);
+  });
+
+  it("warns when a NIfTI has no sform", async () => {
+    const noSform = makeNifti({
+      shape: [2, 2, 1, 1],
+      datatype: 16,
+      values: [1, 1, 1, 1],
+      qform: { quatern: [0, 0, 0], offset: [0, 0, 0], pixdim: [1, 2, 2, 2, 1, 1, 1, 1] },
+    });
+    const { warnings, onWarning } = collectWarnings();
+    const phantom = await loadPhantom(
+      { ...minimal, tissues: { a: { density: "q.nii[0]", T1: "q.nii[0]" } } },
+      new Map([["q.nii", noSform]]),
+      { onWarning },
+    );
+    expect(phantom.grid.affine).toEqual([[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, 2, 0]]);
+    expect(warnings).toEqual([expect.stringMatching(/q\.nii has no sform .* qform/)]);
   });
 
   it("can be structured-cloned and transferred (Web Worker)", async () => {
