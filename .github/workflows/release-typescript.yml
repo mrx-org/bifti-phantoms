@@ -83,11 +83,12 @@ jobs:
           name: pack
           path: pack/
       # A prerelease (1.0.0-rc.1) goes to the `next` dist-tag, so `npm install` keeps
-      # getting the latest stable version. The `./` matters: without it npm reads
-      # `pack/<file>.tgz` as a GitHub `user/repo` and tries to clone it.
+      # getting the latest stable version. Look at the version, not the tag name: the
+      # `typescript-v` prefix itself contains a `-`. The `./` matters: without it npm
+      # reads `pack/<file>.tgz` as a GitHub `user/repo` and tries to clone it.
       - run: |
           tag=latest
-          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          case "${GITHUB_REF_NAME#typescript-v}" in *-*) tag=next ;; esac
           npm publish ./pack/*.tgz --tag "$tag"
 
   github-release:
