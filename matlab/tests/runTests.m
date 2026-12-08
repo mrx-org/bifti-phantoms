@@ -823,6 +823,8 @@ function registryPhantomDownloadsAndCaches()
     fromTar = bifti.loadRegistryPhantom('x-demo-001', 'shapes.json', options{:});
     check(numel(tissue(bifti.loadPhantom(direct), 'gm').B1_tx) == 8, 'direct download');
     check(isequal(shape3(tissue(bifti.loadPhantom(fromTar), 'disk').density), [40 32 4]), 'configs.tar fallback');
+    % Every file is renamed into place from a temporary file; none is left over.
+    check(isempty(dir(fullfile(cache, 'x-demo-001-10.5281_zenodo.123', '*.part'))), 'no temporary files left');
     % Cached files are reused: with the mirror gone, loading still succeeds.
     removeFolder(mirror);
     check(strcmp(bifti.loadRegistryPhantom('x-demo-001', 'shapes.json', options{:}), fromTar), 'cache');
