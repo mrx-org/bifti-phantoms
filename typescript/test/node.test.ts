@@ -38,4 +38,16 @@ describe("@mrx-org/bifti/node", () => {
     expect(readdirSync(join(tmp, "cache", "c-10.1_zenodo.1"))).toEqual(["a.json"]);
     expect(defaultCacheDir()).toMatch(/bifti$/);
   });
+
+  it("writes the same cache file from concurrent calls without mixing them", async () => {
+    // Many writers of one key at once (same process, same millisecond): each must use a
+    // temporary file of its own, so every rename succeeds and the result is one whole copy.
+    const cache = fileCache(join(tmp, "race"));
+    const key = "c-10.1_zenodo.1/big.bin";
+    const bytes = new Uint8Array(1 << 20);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+    await Promise.all(Array.from({ length: 16 }, () => cache.set(key, bytes)));
+    expect(Buffer.compare(Buffer.from((await cache.get(key)) as Uint8Array), Buffer.from(bytes))).toBe(0);
+    expect(readdirSync(join(tmp, "race", "c-10.1_zenodo.1"))).toEqual(["big.bin"]);
+  });
 });
