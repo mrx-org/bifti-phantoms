@@ -57,54 +57,73 @@ name, i.e. a catalog value, not a label) and every NIfTI it references into
 `cache_dir`, then return the JSON path - ready for [`load_bifti`](@ref). Files that
 are already cached are not downloaded again: a DOI always resolves to the same bytes.
 The default `cache_dir` is a scratch space of this package.
+
+Safe to call concurrently for the same phantom, from several tasks, threads or
+processes: every file is written to a temporary file next to it and renamed into
+place once complete, so a cached file is never seen half-written.
 """
 function load_registry_phantom(collection, name; registry=load_registry(), cache_dir=default_cache_dir())
     haskey(registry, collection) || throw(KeyError(collection))
     doi = registry[collection]["doi"]
     record_id = zenodo_record_id(doi)
     dir = mkpath(joinpath(cache_dir, "$collection-$(replace(doi, "/" => "_"))"))
+    return fetch_phantom(dir, record_id, name, zenodo_file_url)
+end
 
-    json_path = download_json(dir, record_id, name)
+# Download the phantom JSON `name` and its NIfTIs into `dir`; `file_url(record_id,
+# filename)` builds each URL (a parameter so tests can serve a local record).
+function fetch_phantom(dir, record_id, name, file_url)
+    json_path = download_json(dir, record_id, name, file_url)
     for file in nifti_files(read_bifti(json_path))
         # NIfTIs are stored next to the JSON (../../JSON.md) and Zenodo records are flat,
         # so a path with directories could not be downloaded to where the loader reads it.
         basename(file) == file || throw(ArgumentError("NIfTI reference $(repr(file)) must be a plain filename next to the phantom JSON"))
         dest = joinpath(dir, file)
-        isfile(dest) || download_atomic(zenodo_file_url(record_id, file), dest)
+        isfile(dest) || download_atomic(file_url(record_id, file), dest)
     end
     return json_path
 end
 
-# Download to a temporary file first, so an interrupted transfer never leaves a
-# truncated file that later runs would mistake for a cached one.
+# Rename `tmp` over `dest` in one step. Both are in the same directory, so this is an
+# atomic rename: a reader sees the old file or the new one, never none or a partial
+# one. (Not `mv(...; force=true)`: on Julia 1.10 it deletes `dest` first.)
+function replace_atomic(tmp, dest)
+    Base.Filesystem.rename(tmp, dest)  # returns nothing on Julia 1.10
+    return dest
+end
+
+# Download to a uniquely named temporary file next to `dest` first, so an interrupted
+# transfer never leaves a truncated file that later runs would mistake for a cached
+# one, and a concurrent download never reads a partly written one.
 function download_atomic(url, dest)
     tmp = tempname(dirname(dest))
     try
         Downloads.download(url, tmp)
+        return replace_atomic(tmp, dest)
     catch
         rm(tmp; force=true)
         rethrow()
     end
-    return mv(tmp, dest; force=true)
 end
 
 # Resolve a phantom JSON in the spec's lookup order (../../REGISTRY.md): fetch `name`
 # directly from the record, else extract it from the record's `configs.tar`.
-function download_json(dir, record_id, name)
+function download_json(dir, record_id, name, file_url=zenodo_file_url)
     dest = joinpath(dir, name)
     isfile(dest) && return dest
     try
-        return download_atomic(zenodo_file_url(record_id, name), dest)
+        return download_atomic(file_url(record_id, name), dest)
     catch err
         err isa Downloads.RequestError || rethrow()
     end
     archive = joinpath(dir, "configs.tar")
-    isfile(archive) || download_atomic(zenodo_file_url(record_id, "configs.tar"), archive)
-    return mktempdir() do extracted
+    isfile(archive) || download_atomic(file_url(record_id, "configs.tar"), archive)
+    # Extract next to `dest` (not into the system temp folder, which may be on another
+    # filesystem), so the final rename is atomic.
+    return mktempdir(dirname(dest)) do extracted
         Tar.extract(header -> header.path == name, archive, extracted)
         isfile(joinpath(extracted, name)) ||
             throw(ArgumentError("$(repr(name)) is neither a file of Zenodo record $record_id nor in its configs.tar"))
-        mkpath(dirname(dest))
-        mv(joinpath(extracted, name), dest; force=true)
+        replace_atomic(joinpath(extracted, name), dest)
     end
 end

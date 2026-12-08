@@ -4,6 +4,17 @@ All notable changes to BiftiPhantoms.jl are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses
 [semantic versioning](https://semver.org/) (independent of the BIfTI format version).
 
+## [0.4.1] - 2026-12-08
+
+### Fixed
+
+- `load_registry_phantom` puts every cached file in place with an atomic rename from a
+  temporary file in the same folder. Before, the JSON extracted from `configs.tar` went
+  through the system temp folder (a copy, not a rename, when that is another
+  filesystem), and `mv(...; force=true)` deletes the target before renaming on
+  Julia 1.10, so a concurrent call for the same phantom could find a file missing or
+  partly written.
+
 ## [0.4.0] - 2026-11-18
 
 ### Added
