@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import tarfile
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -66,6 +68,11 @@ def load_registry_phantom(collection: str, name: str) -> Path:
     or a key of ``load_registry()``), not a catalog label. Returns the path to
     the .json of the downloaded phantom. Re-running this function does nothing as
     phantoms are immutable and cached.
+
+    Safe to call concurrently for the same phantom, from several threads or
+    processes: every file is written to a temporary file next to it and renamed
+    into place once complete, so a cached file is never seen half-written and an
+    interrupted download leaves no truncated file behind.
     """
     doi = load_registry()[collection]["doi"]
 
@@ -116,6 +123,28 @@ def _http_get(url: str) -> bytes:
     return r.content
 
 
+def _write_atomic(dest: Path, data: bytes) -> None:
+    """Write ``data`` to ``dest`` atomically.
+
+    The bytes go to a uniquely named temporary file in the same directory (so the
+    rename stays on one filesystem), are flushed to disk and then renamed over
+    ``dest``. Readers see either no file or the complete one; a crash leaves at
+    most a stray ``.tmp`` file. Concurrent writers each use their own temporary
+    file and write the same bytes (the DOI is immutable), so the last rename
+    winning is harmless.
+    """
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, dest)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def _download_to(dir_: Path, doi: str, filename: str) -> Path:
     """Download ``filename`` from the Zenodo record ``doi`` into ``dir_``.
 
@@ -125,7 +154,7 @@ def _download_to(dir_: Path, doi: str, filename: str) -> Path:
     if not dest.exists():
         record_id = _zenodo_record_id(doi)
         url = ZENODO_FILE_URL.format(record_id=record_id, filename=filename)
-        dest.write_bytes(_http_get(url))
+        _write_atomic(dest, _http_get(url))
     return dest
 
 
@@ -145,7 +174,7 @@ def _download_json(dir_: Path, record_id: str, name: str) -> Path:
     # 1. Direct
     try:
         url = ZENODO_FILE_URL.format(record_id=record_id, filename=quote(name, safe=""))
-        dest.write_bytes(_http_get(url))
+        _write_atomic(dest, _http_get(url))
         return dest
     except Exception:
         pass
@@ -154,14 +183,14 @@ def _download_json(dir_: Path, record_id: str, name: str) -> Path:
     archive = dir_ / "configs.tar"
     if not archive.exists():
         url = ZENODO_FILE_URL.format(record_id=record_id, filename="configs.tar")
-        archive.write_bytes(_http_get(url))
+        _write_atomic(archive, _http_get(url))
 
     with tarfile.open(fileobj=io.BytesIO(archive.read_bytes()), mode="r:") as tf:
         member = tf.getmember(name)  # raises KeyError if absent
         extracted = tf.extractfile(member)
         if extracted is None:
             raise ValueError(f"{name!r} is not a regular file in configs.tar")
-        dest.write_bytes(extracted.read())
+        _write_atomic(dest, extracted.read())
     return dest
 
 
