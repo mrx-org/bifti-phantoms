@@ -4,6 +4,16 @@ All notable changes to the `@mrx-org/bifti` TypeScript package are documented he
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
 uses [semantic versioning](https://semver.org/) (independent of the BIfTI format version).
 
+## [0.1.1] - 2026-12-08
+
+### Fixed
+
+- `fileCache` names its temporary files with a random UUID instead of the time in
+  milliseconds. Two concurrent writes of the same cache file in one process (e.g. two
+  `loadRegistryPhantom` calls for the same uncached phantom) could share a temporary
+  file, so the cached file could end up mixed from both writes or the second rename
+  failed. A failed write now also removes its temporary file.
+
 ## [0.1.0] - 2026-12-07
 
 First release.

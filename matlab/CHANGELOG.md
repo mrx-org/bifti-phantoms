@@ -6,6 +6,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
 package is not published anywhere; the version is recorded in `+bifti/Contents.m`, so
 `ver bifti` reports it.
 
+## [0.4.1] - 2026-12-08
+
+### Fixed
+
+- `bifti.loadRegistryPhantom` writes every cached file to a uniquely named temporary
+  file next to it and renames it into place. Downloads used one fixed `<file>.part`
+  name, so two sessions or `parfor` workers downloading the same file wrote into the
+  same temporary file, and the JSON extracted from `configs.tar` was copied straight
+  to its cached name; either could leave a partly written file in the cache.
+
 ## [0.4.0] - 2026-11-18
 
 ### Added

@@ -1,8 +1,11 @@
 function download(url, dest)
 %DOWNLOAD Save URL to DEST, atomically: an interrupted transfer never leaves a
-%   truncated file that a later call would mistake for a cached one.
+%   truncated file that a later call would mistake for a cached one, and a
+%   concurrent download of the same file never reads a partly written one.
+%   The transfer goes to a uniquely named temporary file next to DEST (see
+%   bifti.internal.partName), which is then renamed over DEST.
 %   file:// URLs are copied, which keeps tests and local mirrors offline.
-    tmp = [dest '.part'];
+    tmp = bifti.internal.partName(dest);
     try
         if strncmp(url, 'file://', 7)
             [ok, message] = copyfile(urlToPath(url), tmp);

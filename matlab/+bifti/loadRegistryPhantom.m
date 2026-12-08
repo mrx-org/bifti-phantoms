@@ -5,6 +5,9 @@ function path = loadRegistryPhantom(collection, name, varargin)
 %   catalog value, not a label) and every NIfTI it references, and returns
 %   the JSON path, ready for bifti.loadPhantom. Cached files are not
 %   downloaded again: a Zenodo version DOI always resolves to the same bytes.
+%   Every file is written to a unique temporary file and renamed into place,
+%   so sessions or parfor workers sharing the cache never see a partly
+%   written file.
 %
 %   Name-value options:
 %     'Registry'   registry from bifti.loadRegistry (default: download it)
@@ -72,7 +75,11 @@ function dest = downloadJson(folder, fileUrl, name, recordId)
     if ~isfile(fullfile(extracted, name))
         error('bifti:registry', '"%s" is neither a file of Zenodo record %s nor in its configs.tar', name, recordId);
     end
-    copyfile(fullfile(extracted, name), dest);
+    % Copy into a temporary file next to DEST and rename it, so DEST is never
+    % seen half-written (the extraction folder may be on another filesystem).
+    tmp = bifti.internal.partName(dest);
+    copyfile(fullfile(extracted, name), tmp);
+    movefile(tmp, dest, 'f');
 end
 
 function folder = defaultCacheDir()

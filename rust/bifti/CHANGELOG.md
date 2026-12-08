@@ -4,6 +4,18 @@ All notable changes to the `bifti` Rust crate are documented here. The format fo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the crate uses
 [semantic versioning](https://semver.org/) (independent of the BIfTI format version).
 
+## [0.4.1] - 2026-12-08
+
+### Fixed
+
+- `Registry::load_registry_phantom` writes every cached file (the phantom JSON,
+  `configs.tar` and each NIfTI) atomically: into a uniquely named temporary file in the
+  same directory, then renamed into place. Two concurrent calls for the same uncached
+  phantom (threads or processes sharing `cache_dir`) could see a file that the other one
+  was still writing and fail with e.g. `json error: EOF while parsing a value`, and an
+  interrupted download left a truncated file behind that counted as cached for good.
+  Truncated files from earlier versions stay in existing caches; delete the cache once.
+
 ## [0.4.0] - 2026-11-18
 
 ### Added

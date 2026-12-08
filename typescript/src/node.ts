@@ -1,7 +1,8 @@
 // `@mrx-org/bifti/node`: file-system helpers for Node, on top of the platform-free core.
 // Paths in, paths out, as in the Python, Rust, Julia and MATLAB packages.
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { loadPhantom, type LoadOptions } from "./loader.js";
@@ -45,8 +46,10 @@ export function defaultCacheDir(): string {
 
 /**
  * A `RegistryCache` in a folder: `<dir>/<collection>-<doi>/<file>`, the layout the other
- * implementations use. Files are written to a temporary name first, so an interrupted
- * download never leaves a truncated file behind.
+ * implementations use. Each file is written to a uniquely named temporary file next to it
+ * and renamed into place, so an interrupted download never leaves a truncated file
+ * behind, and concurrent downloads of the same file (in one process or several) never
+ * share a temporary file or see a partly written one.
  *
  * ```ts
  * const phantom = await loadRegistryPhantom(collection, name, { cache: fileCache() });
@@ -65,9 +68,14 @@ export function fileCache(dir: string = defaultCacheDir()): RegistryCache {
     async set(key, bytes) {
       const path = join(dir, key);
       await mkdir(dirname(path), { recursive: true });
-      const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(tmp, bytes);
-      await rename(tmp, path);
+      const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(tmp, bytes);
+        await rename(tmp, path);
+      } catch (e) {
+        await rm(tmp, { force: true });
+        throw e;
+      }
     },
   };
 }

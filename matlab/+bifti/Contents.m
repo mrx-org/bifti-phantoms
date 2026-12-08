@@ -1,5 +1,5 @@
 % BIFTI  Read, write and load BIfTI MRI simulation phantoms.
-% Version 0.4.0 18-Nov-2026
+% Version 0.4.1 08-Dec-2026
 %
 % Phantom files
 %   readPhantom          - Parse a phantom JSON (no NIfTI data).

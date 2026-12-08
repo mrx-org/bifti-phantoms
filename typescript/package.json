@@ -1,6 +1,6 @@
 {
   "name": "@mrx-org/bifti",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Load, save and download BIfTI MRI simulation phantoms (JSON + NIfTI) in TypeScript, for browsers, Web Workers and Node",
   "license": "MIT",
   "type": "module",
