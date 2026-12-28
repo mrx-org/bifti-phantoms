@@ -71,9 +71,20 @@ timeline view of the same spans.
 
 ## Features
 
+- `download` (default): fetches the catalog, the registry and its phantoms
+  (`Catalog::load`, `Registry::load`, `Registry::load_registry_phantom`).
+- `schemars` (default): implements `schemars::JsonSchema` for the registry and
+  catalog types.
 - `tracing`: instruments the slow code paths (downloading, NIfTI loading,
   mapping-function evaluation) with `tracing` spans. Off by default so the
   library doesn't pull in `tracing` unless you want it.
+
+To only load and save local phantoms, without an HTTP client and TLS among the
+dependencies:
+
+```sh
+cargo add bifti --no-default-features
+```
 
 ## Current limitations
 
