@@ -4,6 +4,22 @@ All notable changes to the `bifti` Rust crate are documented here. The format fo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the crate uses
 [semantic versioning](https://semver.org/) (independent of the BIfTI format version).
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- Feature `download` (on by default): `Catalog::load`, `Registry::load`,
+  `Registry::load_registry_phantom` and `Error::UreqError`, with the dependencies `ureq`,
+  `tar` and `urlencoding`. The registry and catalog types stay available without it.
+- Feature `schemars` (on by default): `schemars::JsonSchema` for the registry and catalog
+  types.
+
+### Changed
+
+- **Breaking:** with `default-features = false`, downloading and the `JsonSchema`
+  implementations are no longer included; enable `download` and `schemars` to keep them.
+  Nothing changes with the default features.
+
 ## [0.4.1] - 2026-12-08
 
 ### Fixed

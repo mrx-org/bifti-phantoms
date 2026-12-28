@@ -32,6 +32,7 @@ pub enum Error {
     EvalError { func: String, error: String },
     #[error("save error: {0}")]
     SaveError(String),
+    #[cfg(feature = "download")]
     #[error("ureq error: {0}")]
     UreqError(#[from] ureq::Error),
     #[error("registry error: collection {0} does not exist")]
